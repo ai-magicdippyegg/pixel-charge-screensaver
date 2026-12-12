@@ -16,13 +16,13 @@ final class ChargePrefs {
     static boolean showDate(Context c) { return get(c).getBoolean("show_date", true); }
     static boolean showBattery(Context c) { return get(c).getBoolean("show_battery", true); }
     static boolean showStatus(Context c) { return get(c).getBoolean("show_status", true); }
-    static boolean showBar(Context c) { return get(c).getBoolean("show_bar", true); }
+    static boolean showBar(Context c) { return get(c).getBoolean("show_bar", false); }
     static boolean use24Hour(Context c) { return get(c).getBoolean("use_24_hour", android.text.format.DateFormat.is24HourFormat(c)); }
     static String theme(Context c) { return get(c).getString("theme", "Soft white"); }
-    static String brightness(Context c) { return get(c).getString("brightness", "Low"); }
+    static String brightness(Context c) { return get(c).getString("brightness", "Extra dim"); }
     static String layout(Context c) { return get(c).getString("layout", "Balanced"); }
-    static int driftInterval(Context c) { return get(c).getInt("drift_interval", 45); }
-    static int driftDistance(Context c) { return get(c).getInt("drift_distance", 12); }
+    static int driftInterval(Context c) { return get(c).getInt("drift_interval", 30); }
+    static int driftDistance(Context c) { return get(c).getInt("drift_distance", 20); }
 
     static int textAlpha(Context c) {
         switch (brightness(c)) {

@@ -5,10 +5,10 @@ ChargeGlow is a lightweight Android charging screensaver inspired by the clean, 
 ## Features
 
 - Large clock, date, battery percentage and charging state.
-- Optional charging progress bar and 12/24-hour clock.
-- Four subdued colour palettes and four text brightness levels.
+- Optional charging progress bar and 12/24-hour clock. The progress bar is off by default to avoid a persistent thin line.
+- Four subdued colour palettes and four text brightness levels. New installs default to Extra dim text.
 - Compact, balanced and large layouts.
-- Configurable periodic movement of the entire content group to reduce static OLED wear.
+- Periodic whole-layout movement, plus tiny independent offsets for each display element.
 - No network permission, analytics, ads, wake locks or persistent background service.
 
 ## Install and enable
@@ -23,9 +23,9 @@ On a Pixel 3, look under **Settings > Display > Screen saver**. The exact path c
 
 ## OLED / burn-in notes
 
-ChargeGlow uses a pure-black background, subdued text, Android's dim-screen DreamService mode, and periodic whole-layout movement. The default brightness is Low, and the default movement is 12 dp every 45 seconds.
+ChargeGlow uses a pure-black background, subdued text, Android's dim-screen DreamService mode, a hidden-by-default progress bar, and two layers of movement. The entire layout shifts by up to 20 dp every 30 seconds by default, while each display item gets a tiny independent position adjustment during each shift. New installs also default to Extra dim text.
 
-These measures reduce static high-contrast exposure, but no software can guarantee that OLED burn-in will never occur. OLED wear depends on panel condition, brightness, temperature and cumulative use. For an older Pixel 3 panel, prefer **Extra dim** or **Low**, use the shorter movement interval, and avoid leaving the display active unnecessarily. Movement is not a substitute for sensible brightness and usage.
+These measures reduce repeated high-contrast exposure of the same OLED pixels, but no software can guarantee that OLED burn-in will never occur. OLED wear still depends on panel condition, brightness, temperature and cumulative use. For an older Pixel 3 panel, keep the brightness at Extra dim, use a shorter movement interval if you do not mind the subtle repositioning, use Android's system-level Extra dim feature too if available, and avoid leaving the display active unnecessarily. Movement is not a substitute for sensible brightness and usage.
 
 ## Build
 
@@ -39,7 +39,7 @@ The debug APK is created at `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Automated signed releases
 
-Pushing a version tag such as `v1.0.1` runs **Release Android APK**. It builds a signed release APK and attaches it to a GitHub Release.
+Pushing a version tag such as `v1.0.2` runs **Release Android APK**. It builds a signed release APK and attaches it to a GitHub Release.
 
 A persistent signing key is required so future updates can install over previous versions. Create a keystore once and keep it safe:
 
@@ -59,8 +59,8 @@ Keep a secure backup of the keystore and passwords. **Never commit the keystore 
 Then create and push a tag:
 
 ```sh
-git tag v1.0.1
-git push origin v1.0.1
+git tag v1.0.2
+git push origin v1.0.2
 ```
 
 The release workflow also supports manual runs from the Actions tab using an existing version tag.

@@ -23,8 +23,8 @@ import java.util.Random;
 
 /**
  * Shared display used by the real Android DreamService and the in-app preview.
- * The black background, subdued text and periodic whole-layout movement are
- * intentional OLED-conscious design choices.
+ * Its black background, subdued text, whole-layout drift and small independent
+ * element offsets are intentional OLED-conscious design choices.
  */
 final class ChargeDisplayView extends FrameLayout {
     private final Context appContext;
@@ -86,7 +86,7 @@ final class ChargeDisplayView extends FrameLayout {
         progress = new ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal);
         progress.setMax(100);
         progress.setProgress(0);
-        progress.setProgressBackgroundTintList(ColorStateList.valueOf(0xFF20252B));
+        progress.setProgressBackgroundTintList(ColorStateList.valueOf(0xFF101419));
         LinearLayout.LayoutParams progressParams = new LinearLayout.LayoutParams(dp(190), dp(3));
         progressParams.topMargin = dp(18);
         content.addView(progress, progressParams);
@@ -144,6 +144,12 @@ final class ChargeDisplayView extends FrameLayout {
         running = false;
         handler.removeCallbacks(clockUpdater);
         handler.removeCallbacks(driftUpdater);
+        content.animate().cancel();
+        clock.animate().cancel();
+        date.animate().cancel();
+        battery.animate().cancel();
+        status.animate().cancel();
+        progress.animate().cancel();
     }
 
     private void refreshText() {
@@ -176,9 +182,9 @@ final class ChargeDisplayView extends FrameLayout {
         int alpha = ChargePrefs.textAlpha(appContext);
         int textColor = Color.argb(alpha, Color.red(accent), Color.green(accent), Color.blue(accent));
         clock.setTextColor(textColor);
-        date.setTextColor(Color.argb(Math.max(40, alpha - 30), Color.red(accent), Color.green(accent), Color.blue(accent)));
+        date.setTextColor(Color.argb(Math.max(34, alpha - 30), Color.red(accent), Color.green(accent), Color.blue(accent)));
         battery.setTextColor(textColor);
-        status.setTextColor(Color.argb(Math.max(36, alpha - 24), Color.red(accent), Color.green(accent), Color.blue(accent)));
+        status.setTextColor(Color.argb(Math.max(32, alpha - 24), Color.red(accent), Color.green(accent), Color.blue(accent)));
         progress.setProgressTintList(ColorStateList.valueOf(textColor));
         clock.setTextSize(ChargePrefs.titleSize(appContext));
         battery.setTextSize(ChargePrefs.batterySize(appContext));
@@ -186,7 +192,7 @@ final class ChargeDisplayView extends FrameLayout {
     }
 
     private void scheduleDrift() {
-        int seconds = Math.max(20, Math.min(120, ChargePrefs.driftInterval(appContext)));
+        int seconds = Math.max(15, Math.min(120, ChargePrefs.driftInterval(appContext)));
         handler.postDelayed(driftUpdater, seconds * 1000L);
     }
 
@@ -195,11 +201,29 @@ final class ChargeDisplayView extends FrameLayout {
             content.post(this::shiftContent);
             return;
         }
-        int range = Math.max(2, Math.min(24, ChargePrefs.driftDistance(appContext)));
-        float x = (random.nextInt(range * 2 + 1) - range) * getResources().getDisplayMetrics().density;
-        float y = (random.nextInt(range * 2 + 1) - range) * getResources().getDisplayMetrics().density;
+
+        int range = Math.max(4, Math.min(32, ChargePrefs.driftDistance(appContext)));
+        float density = getResources().getDisplayMetrics().density;
+        float x = (random.nextInt(range * 2 + 1) - range) * density;
+        float y = (random.nextInt(range * 2 + 1) - range) * density;
+
         content.animate().cancel();
-        // A short, gentle reposition avoids leaving bright OLED pixels in one place.
         content.animate().translationX(x).translationY(y).setDuration(900L).start();
+
+        // Each item also receives its own tiny offset so the same glyphs do not
+        // always occupy identical pixels relative to the other display items.
+        shiftElement(clock, density);
+        shiftElement(date, density);
+        shiftElement(battery, density);
+        shiftElement(status, density);
+        shiftElement(progress, density);
+    }
+
+    private void shiftElement(View view, float density) {
+        float radius = 3f * density;
+        float x = (random.nextFloat() * 2f - 1f) * radius;
+        float y = (random.nextFloat() * 2f - 1f) * radius;
+        view.animate().cancel();
+        view.animate().translationX(x).translationY(y).setDuration(900L).start();
     }
 }

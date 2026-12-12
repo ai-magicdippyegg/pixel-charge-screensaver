@@ -62,23 +62,23 @@ public final class MainActivity extends Activity {
         addCheck("Show date", "show_date", true);
         addCheck("Show battery percentage", "show_battery", true);
         addCheck("Show charging status", "show_status", true);
-        addCheck("Show charging progress bar", "show_bar", true);
+        addCheck("Show charging progress bar", "show_bar", false);
         addCheck("Use 24-hour time", "use_24_hour", android.text.format.DateFormat.is24HourFormat(this));
 
         addSectionTitle("Appearance");
         addSpinner("Colour", "theme", new String[]{"Soft white", "Amber", "Ice blue", "Mint"}, "Soft white");
-        addSpinner("Text brightness", "brightness", new String[]{"Extra dim", "Low", "Medium", "Bright"}, "Low");
+        addSpinner("Text brightness", "brightness", new String[]{"Extra dim", "Low", "Medium", "Bright"}, "Extra dim");
         addSpinner("Layout size", "layout", new String[]{"Compact", "Balanced", "Large"}, "Balanced");
 
         addSectionTitle("OLED protection");
-        TextView note = text("Burn-in protection is always active. The entire display group slowly shifts to different positions while the screensaver is running. Keep the display dim and avoid leaving a static, bright image on an OLED for long periods.", 14, 0xFFADB8C3);
+        TextView note = text("Extra dim text is the default, the progress bar starts hidden, and the full layout shifts periodically. Each display item also moves by a few pixels independently. These measures reduce repeated use of the same OLED pixels, but cannot guarantee that burn-in will never occur.", 14, 0xFFADB8C3);
         LinearLayout.LayoutParams noteParams = params();
         noteParams.bottomMargin = dp(12);
         page.addView(note, noteParams);
         addSpinner("Move the layout every", "drift_interval",
-                new String[]{"30 seconds", "45 seconds", "60 seconds", "90 seconds"}, "45 seconds");
+                new String[]{"20 seconds", "30 seconds", "45 seconds", "60 seconds", "90 seconds"}, "30 seconds");
         addSpinner("Movement range", "drift_distance",
-                new String[]{"8 dp", "12 dp", "16 dp", "20 dp"}, "12 dp");
+                new String[]{"12 dp", "16 dp", "20 dp", "24 dp"}, "20 dp");
 
         Button preview = button("Preview screensaver");
         preview.setOnClickListener(v -> startActivity(new Intent(this, PreviewActivity.class)));
@@ -141,9 +141,9 @@ public final class MainActivity extends Activity {
 
         String selected;
         if ("drift_interval".equals(key)) {
-            selected = ChargePrefs.get(this).getInt(key, 45) + " seconds";
+            selected = ChargePrefs.get(this).getInt(key, 30) + " seconds";
         } else if ("drift_distance".equals(key)) {
-            selected = ChargePrefs.get(this).getInt(key, 12) + " dp";
+            selected = ChargePrefs.get(this).getInt(key, 20) + " dp";
         } else {
             selected = ChargePrefs.get(this).getString(key, fallback);
         }
