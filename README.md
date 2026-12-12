@@ -5,8 +5,9 @@ ChargeGlow is a minimal Android charging screensaver inspired by the understated
 ## Display
 
 - Shows only a battery icon and battery percentage.
-- Keeps the indicator near the lower centre of the display.
-- The icon and percentage move together, gliding slowly within a small bounded area rather than wandering across the screen.
+- The icon and percentage move together through most of the screen, not just near the bottom.
+- The entire indicator stays at least 8% (or a small minimum dp margin) away from every screen edge.
+- Movement uses a slow, continuous glide. Longer moves take up to three minutes.
 - Uses a pure-black background and a deliberately subdued indicator.
 - Requests Android's dim DreamService mode.
 - No clock, date, charging label, progress bar, network permission, analytics, ads, wake locks or persistent background service.
@@ -23,9 +24,9 @@ On a Pixel 3, look under **Settings > Display > Screen saver**. The exact path c
 
 ## OLED / burn-in notes
 
-The display uses black pixels everywhere except the small battery indicator. The icon and percentage glide together through a bounded lower-centre area over approximately 65–90 seconds per movement. This avoids keeping the indicator locked to one exact pixel position while preserving a stable, Samsung-like placement.
+The display uses black pixels everywhere except the small battery indicator. The icon and percentage glide through a large safe rectangle covering most of the display. The whole indicator remains within an edge margin, and new destinations are selected far enough apart to avoid tiny repeated back-and-forth shifts. Longer moves take up to three minutes.
 
-ChargeGlow requests Android's dim DreamService mode and renders the indicator with low opacity. These measures reduce repeated bright exposure of the same OLED pixels, but no software can guarantee that burn-in will never occur. A third-party DreamService cannot reproduce every hardware and system-level protection used by a manufacturer's built-in AOD. OLED wear still depends on panel condition, brightness, temperature and cumulative use. The Pixel 3's panel is also an older OLED panel, so keeping the display as dim as comfortably readable is sensible.
+Wider movement should distribute the indicator's cumulative use across more of the OLED panel than keeping it in one small lower-centre area. ChargeGlow also requests Android's dim DreamService mode and renders the indicator with low opacity. These measures reduce concentrated pixel wear, but no software can guarantee that burn-in will never occur. A third-party DreamService cannot reproduce every hardware and system-level protection used by a manufacturer's built-in AOD. OLED wear still depends on panel condition, brightness, temperature and cumulative use. The Pixel 3's panel is also an older OLED panel, so keeping the display as dim as comfortably readable is sensible.
 
 ## Build
 
@@ -39,7 +40,7 @@ The debug APK is created at `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Automated signed releases
 
-Pushing a version tag such as `v1.0.2` runs **Release Android APK**. It builds a signed release APK and attaches it to a GitHub Release.
+Pushing a version tag such as `v1.0.3` runs **Release Android APK**. It builds a signed release APK and attaches it to a GitHub Release.
 
 A persistent signing key is required so future updates can install over previous versions. Create a keystore once and keep it safe:
 
@@ -59,8 +60,8 @@ Keep a secure backup of the keystore and passwords. **Never commit the keystore 
 Then create and push a tag:
 
 ```sh
-git tag v1.0.2
-git push origin v1.0.2
+git tag v1.0.3
+git push origin v1.0.3
 ```
 
 The release workflow also supports manual runs from the Actions tab using an existing version tag.

@@ -18,8 +18,8 @@ import java.util.Random;
 
 /**
  * Minimal charging indicator shared by the real DreamService and its preview.
- * The battery icon and percentage move together within a small lower-centre
- * area. The black background and low-opacity indicator are intentional.
+ * The battery icon and percentage move together through most of the screen,
+ * with a safety margin around every edge.
  */
 final class ChargeDisplayView extends FrameLayout {
     private static final int INDICATOR_COLOR = Color.argb(66, 220, 228, 236);
@@ -29,6 +29,9 @@ final class ChargeDisplayView extends FrameLayout {
     private final TextView percentage;
     private final Random random = new Random();
     private boolean running;
+    private boolean hasTarget;
+    private float targetX;
+    private float targetY;
     private int batteryLevel;
 
     ChargeDisplayView(Context context) {
@@ -63,27 +66,15 @@ final class ChargeDisplayView extends FrameLayout {
         indicator.addView(percentage, percentageParams);
         indicator.setContentDescription("Battery " + batteryLevel + " percent");
 
+        // Centre is only the starting point. Animation destinations are
+        // selected throughout a large safe rectangle inside the screen.
         FrameLayout.LayoutParams indicatorParams = new FrameLayout.LayoutParams(
-                LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT,
-                Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        indicatorParams.bottomMargin = dp(170);
+                LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER);
         addView(indicator, indicatorParams);
     }
 
     private int dp(int value) {
         return Math.round(value * getResources().getDisplayMetrics().density);
-    }
-
-    @Override
-    protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
-        super.onSizeChanged(width, height, oldWidth, oldHeight);
-        if (height <= 0 || indicator == null) return;
-
-        FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) indicator.getLayoutParams();
-        // Keep the indicator centred horizontally, roughly three-quarters down
-        // the display, with enough room below it to feel like a charging AOD.
-        params.bottomMargin = Math.round(height * 0.25f);
-        indicator.setLayoutParams(params);
     }
 
     void setBatteryIntent(Intent intent) {
@@ -101,6 +92,7 @@ final class ChargeDisplayView extends FrameLayout {
     void start() {
         if (running) return;
         running = true;
+        hasTarget = false;
         moveToNextPosition();
     }
 
@@ -111,21 +103,70 @@ final class ChargeDisplayView extends FrameLayout {
 
     private void moveToNextPosition() {
         if (!running) return;
-        if (indicator.getWidth() == 0 || indicator.getHeight() == 0) {
+        if (getWidth() == 0 || getHeight() == 0
+                || indicator.getWidth() == 0 || indicator.getHeight() == 0) {
             indicator.post(this::moveToNextPosition);
             return;
         }
 
-        // Stay close to the lower-centre anchor rather than wandering across
-        // the screen. The icon and percentage always travel as one unit.
-        float x = (random.nextFloat() * 2f - 1f) * dp(30);
-        float y = (random.nextFloat() * 2f - 1f) * dp(22);
-        long duration = 65000L + random.nextInt(25001);
+        float width = getWidth();
+        float height = getHeight();
+        float marginX = Math.max(dp(24), width * 0.08f);
+        float marginY = Math.max(dp(30), height * 0.08f);
+
+        // Bounds apply to the entire indicator, not just its centre, so no
+        // part of the icon or percentage touches the screen edges.
+        float minLeft = marginX;
+        float maxLeft = width - marginX - indicator.getWidth();
+        float minTop = marginY;
+        float maxTop = height - marginY - indicator.getHeight();
+
+        if (maxLeft < minLeft) {
+            minLeft = maxLeft = (width - indicator.getWidth()) / 2f;
+        }
+        if (maxTop < minTop) {
+            minTop = maxTop = (height - indicator.getHeight()) / 2f;
+        }
+
+        float baseLeft = (width - indicator.getWidth()) / 2f;
+        float baseTop = (height - indicator.getHeight()) / 2f;
+
+        float nextX = 0f;
+        float nextY = 0f;
+        float minTravel = Math.max(dp(90),
+                Math.min(maxLeft - minLeft, maxTop - minTop) * 0.16f);
+
+        // Avoid tiny back-and-forth movements. Each new destination should
+        // be meaningfully separated from the previous one.
+        for (int attempt = 0; attempt < 40; attempt++) {
+            float left = minLeft + random.nextFloat() * (maxLeft - minLeft);
+            float top = minTop + random.nextFloat() * (maxTop - minTop);
+            nextX = left - baseLeft;
+            nextY = top - baseTop;
+
+            if (!hasTarget || Math.hypot(nextX - targetX, nextY - targetY) >= minTravel) {
+                break;
+            }
+        }
+
+        float currentX = indicator.getTranslationX();
+        float currentY = indicator.getTranslationY();
+        float density = getResources().getDisplayMetrics().density;
+        float distanceDp = (float) (Math.hypot(nextX - currentX, nextY - currentY) / density);
+
+        // A gentle, roughly constant drift speed. Full-screen moves take a
+        // couple of minutes; short moves still get a slow transition.
+        long duration = Math.max(45000L, Math.min(180000L,
+                (long) (distanceDp / 4.5f * 1000f)));
+
+        targetX = nextX;
+        targetY = nextY;
+        hasTarget = true;
 
         indicator.animate().cancel();
         indicator.animate()
-                .translationX(x)
-                .translationY(y)
+                .translationX(nextX)
+                .translationY(nextY)
                 .setDuration(duration)
                 .setInterpolator(new LinearInterpolator())
                 .withEndAction(() -> {
