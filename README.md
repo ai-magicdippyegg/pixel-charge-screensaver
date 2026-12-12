@@ -1,20 +1,20 @@
 # ChargeGlow
 
-ChargeGlow is a lightweight Android charging screensaver inspired by the clean, black charging displays found on OLED phones. It runs as an Android DreamService, so Android manages when it appears and when it stops.
+ChargeGlow is a minimal Android charging screensaver inspired by the understated charging indicators on OLED phones. It runs as an Android DreamService, so Android manages when it appears and when it stops.
 
-## Features
+## Display
 
-- Large clock, date, battery percentage and charging state.
-- Optional charging progress bar and 12/24-hour clock. The progress bar is off by default to avoid a persistent thin line.
-- Four subdued colour palettes and four text brightness levels. New installs default to Extra dim text.
-- Compact, balanced and large layouts.
-- Periodic whole-layout movement, plus tiny independent offsets for each display element.
-- No network permission, analytics, ads, wake locks or persistent background service.
+- Shows only a battery icon and battery percentage.
+- Keeps the indicator near the lower centre of the display.
+- The icon and percentage move together, gliding slowly within a small bounded area rather than wandering across the screen.
+- Uses a pure-black background and a deliberately subdued indicator.
+- Requests Android's dim DreamService mode.
+- No clock, date, charging label, progress bar, network permission, analytics, ads, wake locks or persistent background service.
 
 ## Install and enable
 
 1. Install the APK.
-2. Open ChargeGlow and adjust the display settings.
+2. Open ChargeGlow and preview the charging display if desired.
 3. Tap **Choose ChargeGlow as your screensaver**.
 4. In Android's Screen saver settings, select ChargeGlow.
 5. Set **When to start** to **While charging**.
@@ -23,9 +23,9 @@ On a Pixel 3, look under **Settings > Display > Screen saver**. The exact path c
 
 ## OLED / burn-in notes
 
-ChargeGlow uses a pure-black background, subdued text, Android's dim-screen DreamService mode, a hidden-by-default progress bar, and two layers of movement. The entire layout shifts by up to 20 dp every 30 seconds by default, while each display item gets a tiny independent position adjustment during each shift. New installs also default to Extra dim text.
+The display uses black pixels everywhere except the small battery indicator. The icon and percentage glide together through a bounded lower-centre area over approximately 65–90 seconds per movement. This avoids keeping the indicator locked to one exact pixel position while preserving a stable, Samsung-like placement.
 
-These measures reduce repeated high-contrast exposure of the same OLED pixels, but no software can guarantee that OLED burn-in will never occur. OLED wear still depends on panel condition, brightness, temperature and cumulative use. For an older Pixel 3 panel, keep the brightness at Extra dim, use a shorter movement interval if you do not mind the subtle repositioning, use Android's system-level Extra dim feature too if available, and avoid leaving the display active unnecessarily. Movement is not a substitute for sensible brightness and usage.
+ChargeGlow requests Android's dim DreamService mode and renders the indicator with low opacity. These measures reduce repeated bright exposure of the same OLED pixels, but no software can guarantee that burn-in will never occur. A third-party DreamService cannot reproduce every hardware and system-level protection used by a manufacturer's built-in AOD. OLED wear still depends on panel condition, brightness, temperature and cumulative use. The Pixel 3's panel is also an older OLED panel, so keeping the display as dim as comfortably readable is sensible.
 
 ## Build
 

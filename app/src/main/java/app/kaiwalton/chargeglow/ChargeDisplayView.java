@@ -2,228 +2,196 @@ package app.kaiwalton.chargeglow;
 
 import android.content.Context;
 import android.content.Intent;
-import android.content.res.ColorStateList;
+import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.Typeface;
+import android.graphics.Paint;
+import android.graphics.RectF;
 import android.os.BatteryManager;
-import android.os.Handler;
-import android.os.Looper;
-import android.text.format.DateFormat;
 import android.view.Gravity;
 import android.view.View;
+import android.view.animation.LinearInterpolator;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
-import android.widget.ProgressBar;
 import android.widget.TextView;
 
-import java.text.SimpleDateFormat;
-import java.util.Date;
-import java.util.Locale;
 import java.util.Random;
 
 /**
- * Shared display used by the real Android DreamService and the in-app preview.
- * Its black background, subdued text, whole-layout drift and small independent
- * element offsets are intentional OLED-conscious design choices.
+ * Minimal charging indicator shared by the real DreamService and its preview.
+ * The battery icon and percentage move together within a small lower-centre
+ * area. The black background and low-opacity indicator are intentional.
  */
 final class ChargeDisplayView extends FrameLayout {
-    private final Context appContext;
-    private final Handler handler = new Handler(Looper.getMainLooper());
+    private static final int INDICATOR_COLOR = Color.argb(66, 220, 228, 236);
+
+    private final LinearLayout indicator;
+    private final BatteryIconView batteryIcon;
+    private final TextView percentage;
     private final Random random = new Random();
-    private final LinearLayout content;
-    private final TextView clock;
-    private final TextView date;
-    private final TextView battery;
-    private final TextView status;
-    private final ProgressBar progress;
     private boolean running;
-    private int batteryLevel = 0;
-    private int batteryStatus = BatteryManager.BATTERY_STATUS_UNKNOWN;
-
-    private final Runnable clockUpdater = new Runnable() {
-        @Override public void run() {
-            if (!running) return;
-            refreshText();
-            handler.postDelayed(this, 15000L);
-        }
-    };
-
-    private final Runnable driftUpdater = new Runnable() {
-        @Override public void run() {
-            if (!running) return;
-            shiftContent();
-            scheduleDrift();
-        }
-    };
+    private int batteryLevel;
 
     ChargeDisplayView(Context context) {
         super(context);
-        appContext = context.getApplicationContext();
         setBackgroundColor(Color.BLACK);
         setClickable(true);
 
-        content = new LinearLayout(context);
-        content.setOrientation(LinearLayout.VERTICAL);
-        content.setGravity(Gravity.CENTER_HORIZONTAL);
-        content.setMinimumWidth(dp(220));
-        content.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        indicator = new LinearLayout(context);
+        indicator.setOrientation(LinearLayout.HORIZONTAL);
+        indicator.setGravity(Gravity.CENTER_VERTICAL);
+        indicator.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
 
-        FrameLayout.LayoutParams contentParams = new FrameLayout.LayoutParams(
-                LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER);
-        addView(content, contentParams);
+        batteryIcon = new BatteryIconView(context);
+        batteryIcon.setBatteryLevel(batteryLevel);
+        batteryIcon.setTint(INDICATOR_COLOR);
+        LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(dp(22), dp(34));
+        indicator.addView(batteryIcon, iconParams);
 
-        clock = makeText(context, 64, Typeface.create("sans-serif-light", Typeface.NORMAL));
-        date = makeText(context, 15, Typeface.create("sans-serif", Typeface.NORMAL));
-        battery = makeText(context, 48, Typeface.create("sans-serif-light", Typeface.NORMAL));
-        status = makeText(context, 13, Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        status.setLetterSpacing(0.12f);
+        percentage = new TextView(context);
+        percentage.setTextSize(30);
+        percentage.setTypeface(android.graphics.Typeface.create(
+                "sans-serif-light", android.graphics.Typeface.NORMAL));
+        percentage.setTextColor(INDICATOR_COLOR);
+        percentage.setGravity(Gravity.CENTER_VERTICAL);
+        percentage.setIncludeFontPadding(false);
+        percentage.setSingleLine(true);
+        percentage.setText(batteryLevel + "%");
 
-        content.addView(clock, wrap());
-        content.addView(date, withTopMargin(dp(4)));
-        content.addView(battery, withTopMargin(dp(22)));
-        content.addView(status, withTopMargin(dp(4)));
+        LinearLayout.LayoutParams percentageParams = new LinearLayout.LayoutParams(
+                LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
+        percentageParams.leftMargin = dp(9);
+        indicator.addView(percentage, percentageParams);
+        indicator.setContentDescription("Battery " + batteryLevel + " percent");
 
-        progress = new ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal);
-        progress.setMax(100);
-        progress.setProgress(0);
-        progress.setProgressBackgroundTintList(ColorStateList.valueOf(0xFF101419));
-        LinearLayout.LayoutParams progressParams = new LinearLayout.LayoutParams(dp(190), dp(3));
-        progressParams.topMargin = dp(18);
-        content.addView(progress, progressParams);
-
-        refreshText();
-    }
-
-    private TextView makeText(Context context, int size, Typeface typeface) {
-        TextView view = new TextView(context);
-        view.setTextSize(size);
-        view.setTypeface(typeface);
-        view.setGravity(Gravity.CENTER);
-        view.setIncludeFontPadding(false);
-        view.setSingleLine(true);
-        return view;
-    }
-
-    private LinearLayout.LayoutParams wrap() {
-        return new LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
-    }
-
-    private LinearLayout.LayoutParams withTopMargin(int margin) {
-        LinearLayout.LayoutParams params = wrap();
-        params.topMargin = margin;
-        return params;
+        FrameLayout.LayoutParams indicatorParams = new FrameLayout.LayoutParams(
+                LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        indicatorParams.bottomMargin = dp(170);
+        addView(indicator, indicatorParams);
     }
 
     private int dp(int value) {
         return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
+    @Override
+    protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
+        super.onSizeChanged(width, height, oldWidth, oldHeight);
+        if (height <= 0 || indicator == null) return;
+
+        FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) indicator.getLayoutParams();
+        // Keep the indicator centred horizontally, roughly three-quarters down
+        // the display, with enough room below it to feel like a charging AOD.
+        params.bottomMargin = Math.round(height * 0.25f);
+        indicator.setLayoutParams(params);
+    }
+
     void setBatteryIntent(Intent intent) {
         if (intent == null) return;
         int level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
         int scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
-        batteryStatus = intent.getIntExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_UNKNOWN);
         if (level >= 0 && scale > 0) {
             batteryLevel = Math.max(0, Math.min(100, Math.round(level * 100f / scale)));
+            percentage.setText(batteryLevel + "%");
+            batteryIcon.setBatteryLevel(batteryLevel);
+            indicator.setContentDescription("Battery " + batteryLevel + " percent");
         }
-        refreshText();
     }
 
     void start() {
         if (running) return;
         running = true;
-        refreshText();
-        shiftContent();
-        handler.removeCallbacks(clockUpdater);
-        handler.removeCallbacks(driftUpdater);
-        handler.postDelayed(clockUpdater, 15000L);
-        scheduleDrift();
+        moveToNextPosition();
     }
 
     void stop() {
         running = false;
-        handler.removeCallbacks(clockUpdater);
-        handler.removeCallbacks(driftUpdater);
-        content.animate().cancel();
-        clock.animate().cancel();
-        date.animate().cancel();
-        battery.animate().cancel();
-        status.animate().cancel();
-        progress.animate().cancel();
+        indicator.animate().cancel();
     }
 
-    private void refreshText() {
-        boolean is24 = ChargePrefs.use24Hour(appContext);
-        String pattern = is24 ? "HH:mm" : "h:mm a";
-        clock.setText(new SimpleDateFormat(pattern, Locale.getDefault()).format(new Date()));
-        date.setText(DateFormat.getMediumDateFormat(appContext).format(new Date()));
-        battery.setText(batteryLevel + "%");
-
-        String state;
-        if (batteryStatus == BatteryManager.BATTERY_STATUS_FULL || batteryLevel >= 100) {
-            state = "FULLY CHARGED";
-        } else if (batteryStatus == BatteryManager.BATTERY_STATUS_CHARGING) {
-            state = "CHARGING";
-        } else if (batteryStatus == BatteryManager.BATTERY_STATUS_DISCHARGING) {
-            state = "NOT CHARGING";
-        } else {
-            state = "POWER CONNECTED";
-        }
-        status.setText(state);
-
-        clock.setVisibility(ChargePrefs.showClock(appContext) ? VISIBLE : GONE);
-        date.setVisibility(ChargePrefs.showDate(appContext) ? VISIBLE : GONE);
-        battery.setVisibility(ChargePrefs.showBattery(appContext) ? VISIBLE : GONE);
-        status.setVisibility(ChargePrefs.showStatus(appContext) ? VISIBLE : GONE);
-        progress.setVisibility(ChargePrefs.showBar(appContext) ? VISIBLE : GONE);
-        progress.setProgress(batteryLevel);
-
-        int accent = ChargePrefs.accent(appContext);
-        int alpha = ChargePrefs.textAlpha(appContext);
-        int textColor = Color.argb(alpha, Color.red(accent), Color.green(accent), Color.blue(accent));
-        clock.setTextColor(textColor);
-        date.setTextColor(Color.argb(Math.max(34, alpha - 30), Color.red(accent), Color.green(accent), Color.blue(accent)));
-        battery.setTextColor(textColor);
-        status.setTextColor(Color.argb(Math.max(32, alpha - 24), Color.red(accent), Color.green(accent), Color.blue(accent)));
-        progress.setProgressTintList(ColorStateList.valueOf(textColor));
-        clock.setTextSize(ChargePrefs.titleSize(appContext));
-        battery.setTextSize(ChargePrefs.batterySize(appContext));
-        requestLayout();
-    }
-
-    private void scheduleDrift() {
-        int seconds = Math.max(15, Math.min(120, ChargePrefs.driftInterval(appContext)));
-        handler.postDelayed(driftUpdater, seconds * 1000L);
-    }
-
-    private void shiftContent() {
-        if (content.getWidth() == 0 || content.getHeight() == 0) {
-            content.post(this::shiftContent);
+    private void moveToNextPosition() {
+        if (!running) return;
+        if (indicator.getWidth() == 0 || indicator.getHeight() == 0) {
+            indicator.post(this::moveToNextPosition);
             return;
         }
 
-        int range = Math.max(4, Math.min(32, ChargePrefs.driftDistance(appContext)));
-        float density = getResources().getDisplayMetrics().density;
-        float x = (random.nextInt(range * 2 + 1) - range) * density;
-        float y = (random.nextInt(range * 2 + 1) - range) * density;
+        // Stay close to the lower-centre anchor rather than wandering across
+        // the screen. The icon and percentage always travel as one unit.
+        float x = (random.nextFloat() * 2f - 1f) * dp(30);
+        float y = (random.nextFloat() * 2f - 1f) * dp(22);
+        long duration = 65000L + random.nextInt(25001);
 
-        content.animate().cancel();
-        content.animate().translationX(x).translationY(y).setDuration(900L).start();
-
-        // Each item also receives its own tiny offset so the same glyphs do not
-        // always occupy identical pixels relative to the other display items.
-        shiftElement(clock, density);
-        shiftElement(date, density);
-        shiftElement(battery, density);
-        shiftElement(status, density);
-        shiftElement(progress, density);
+        indicator.animate().cancel();
+        indicator.animate()
+                .translationX(x)
+                .translationY(y)
+                .setDuration(duration)
+                .setInterpolator(new LinearInterpolator())
+                .withEndAction(() -> {
+                    if (running) moveToNextPosition();
+                })
+                .start();
     }
 
-    private void shiftElement(View view, float density) {
-        float radius = 3f * density;
-        float x = (random.nextFloat() * 2f - 1f) * radius;
-        float y = (random.nextFloat() * 2f - 1f) * radius;
-        view.animate().cancel();
-        view.animate().translationX(x).translationY(y).setDuration(900L).start();
+    /** A subdued outline battery whose interior fill follows the current level. */
+    private static final class BatteryIconView extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private int level;
+        private int tint = INDICATOR_COLOR;
+
+        BatteryIconView(Context context) {
+            super(context);
+        }
+
+        void setBatteryLevel(int value) {
+            level = Math.max(0, Math.min(100, value));
+            invalidate();
+        }
+
+        void setTint(int color) {
+            tint = color;
+            invalidate();
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            float d = getResources().getDisplayMetrics().density;
+            float width = getWidth();
+            float height = getHeight();
+            float stroke = 1.6f * d;
+
+            RectF body = new RectF(
+                    2.5f * d,
+                    6.5f * d,
+                    width - 2.5f * d,
+                    height - 2.0f * d);
+
+            paint.setColor(tint);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(stroke);
+            canvas.drawRoundRect(body, 3.0f * d, 3.0f * d, paint);
+
+            paint.setStyle(Paint.Style.FILL);
+            RectF cap = new RectF(
+                    width * 0.36f,
+                    2.0f * d,
+                    width * 0.64f,
+                    6.8f * d);
+            canvas.drawRoundRect(cap, 1.2f * d, 1.2f * d, paint);
+
+            float inset = 3.8f * d;
+            float innerHeight = Math.max(0f, body.height() - inset * 2f);
+            float fillHeight = innerHeight * level / 100f;
+            if (fillHeight > 0f) {
+                RectF fill = new RectF(
+                        body.left + inset,
+                        body.bottom - inset - fillHeight,
+                        body.right - inset,
+                        body.bottom - inset);
+                canvas.drawRoundRect(fill, 1.2f * d, 1.2f * d, paint);
+            }
+        }
     }
 }
